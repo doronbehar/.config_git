@@ -211,6 +211,20 @@
 	path = ~/.local/share/git/dynamic-ssh.conf
 	# fzf based shortcuts using git-fzf (https://gitlab.com/doronbehar/git-fzf)
 	path = ~/repos/git-fzf/handy-aliases.gitconfig
+# Shared WSL/msys2 worktrees, see ./winshared for what and why.
+# Both gits read their own checkout of this file, but each spells the same directory differently, so every spelling needs its own condition.
+# The include path is deliberately relative, so that it resolves next to this file in either checkout.
+# An absolute "~/.config/git/winshared" would not resolve under msys2, whose HOME is C:\msys64\home\owner and whose XDG_CONFIG_HOME points into ~/.files/.config.
+# WSL's view of the Windows C: drive.
+[includeIf "gitdir:/mnt/c/"]
+	path = winshared
+# msys2's view of the C: drive, outside the msys64 tree.
+[includeIf "gitdir:/c/"]
+	path = winshared
+# msys2's view of its own home, which is C:\msys64\home\owner.
+[includeIf "gitdir:/home/owner/"]
+	path = winshared
+# vim:ft=gitconfig
 [color]
 	ui = true
 [color "diff-highlight"]

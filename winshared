@@ -1,0 +1,58 @@
+# Settings for a worktree shared between this WSL install and native Windows git (msys2's /usr/bin/git.exe).
+# Activated by the includeIf "gitdir:/mnt/c/" stanza in ./config.
+# Note that a repository's own .git/config is read by BOTH gits, so anything set there already applies to both.
+# This file only saves repeating these per-repo for every such clone.
+
+[core]
+	# msys2 cannot read WSL's permission metadata, so it guesses the executable bit from file content: a leading "#!" or "MZ" means +x.
+	# That guess disagrees with the real mode in both directions, which surfaces as files stuck at " M" with an empty diff.
+	# Losing permission tracking is the price of a shared worktree.
+	# Modes already recorded in a tree stay intact and are still applied on checkout; only *changes* go unnoticed.
+	# Use "git update-index --chmod=+x <file>" to set one deliberately.
+	# Beware that a newly added file is then always recorded as 100644.
+	fileMode = false
+
+	# The two gits write mutually incompatible stat data into the shared .git/index: WSL records real dev/ino/uid/gid, msys2 records Windows ids.
+	# With the default setting, every alternation makes the other git consider the whole tree stat-dirty.
+	# "git status" hides that by silently refreshing, but raw index readers such as "git diff-files" report it as a tree full of diffs.
+	# "minimal" compares only whole-second mtime and size, which removes the noise.
+	# The cost is that git then trusts the index more, so an inconsistent index entry can keep a genuine difference hidden from "git status".
+	# p10k's gitstatus ignores this setting and re-hashes file contents instead, so when it disagrees with "git status", gitstatus is the one telling the truth.
+	# Cross-check with "git -c core.checkStat=default status".
+	checkStat = minimal
+
+	# ctime is meaningless to compare across the two gits and changes for reasons unrelated to content.
+	# "minimal" above only drops the sub-second part of ctime, so this is needed as well to ignore it entirely.
+	trustctime = false
+
+	# Never translate line endings on the way into or out of the repository.
+	# This is already the default on Linux, but pinning it matters anyway.
+	# A ~/.gitconfig under msys2's HOME (C:\msys64\home\owner) could otherwise switch conversion on for one side only and desynchronise the worktree.
+	autocrlf = false
+
+	# For paths that ARE marked as text, check them out with LF on both sides.
+	# A no-op under Linux, where "native" already means LF, but it stops the Windows side writing CRLF into the shared worktree.
+	eol = lf
+
+	# Check out symlinks as real symlinks, instead of silently replacing them with a copy of the target's contents.
+	# That silent copy is msys2's default behaviour and it quietly destroys symlinks.
+	# This requires Windows Developer Mode plus MSYS=winsymlinks:nativestrict in the msys2 environment.
+	# Without the privilege the checkout then fails loudly rather than corrupting the worktree.
+	symlinks = true
+
+# Deliberately NOT set here:
+# core.ignorecase - leave this to git, which probes the filesystem per repository.
+# Setting it in this file would be inert exactly where it is correct, and active exactly where it is wrong.
+# Where /mnt/c is case-insensitive, git has already written "ignorecase = true" into the repo's own .git/config, and local config beats an include.
+# Where a directory has NTFS per-directory case sensitivity enabled, git writes no ignorecase line at all, because it only records the value when true.
+# This file would then be the only source of the setting, and would wrongly tell git that Foo.txt and foo.txt are one path.
+# Such directories are easy to make: "fsutil file setCaseSensitiveInfo <dir> enable" needs no elevation, and WSL's case=dir automount option sets the flag on directories it creates.
+
+# Caveat when cloning a new repository into /mnt/c:
+# git probes and writes core.filemode and core.symlinks into the fresh .git/config, and those local values shadow this file.
+# A clone made by WSL git writes "filemode = true", which brings the spurious mode changes straight back.
+# A clone made by msys2 git writes "symlinks = false", which silently replaces symlinks with copies of their target's contents.
+# So after cloning, hand both settings back to this file: git config --unset core.filemode && git config --unset core.symlinks
+# Leave core.ignorecase alone, since git's per-repo value is the correct one.
+
+# vim:ft=gitconfig
